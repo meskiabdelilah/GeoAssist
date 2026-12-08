@@ -1,0 +1,18 @@
+{
+  "name": "geoassist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev:server" : "npm --prefix server run dev",
+    "dev:client" : "npm --prefix client run dev",
+    "test:server": "npm --prefix server run test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module"
+}
