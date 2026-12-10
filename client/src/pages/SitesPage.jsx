@@ -104,7 +104,7 @@ export default function SitesPage() {
     const selectedSite = sites.data?.find((site) => site._id === form);
 
     return (
-        <section className="dark mx-auto max-w-5xl space-y-5 p-5 text-zinc-100 sm:p-8">
+        <section className="space-y-5">
             <header className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-2xl font-semibold">My Sites</h1>
                 <Button onClick={() => setForm("new")} className="bg-[#18D1C5] text-[#032426]">New site</Button>

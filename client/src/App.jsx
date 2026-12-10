@@ -1,12 +1,19 @@
 import './App.css';
+import { lazy } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import SitesPage from './pages/SitesPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import RoleGuard from './routes/RoleGuard';
 import SessionStatus from './routes/SessionStatus';
+import RoleLayout from './layouts/RoleLayout';
+import IntegrationPage from './pages/IntegrationPage';
+
+const SitesPage = lazy(() => import('./pages/SitesPage'));
+const InterventionList = lazy(() => import('./pages/InterventionsPage').then((module) => ({ default: module.InterventionList })));
+const InterventionForm = lazy(() => import('./pages/InterventionsPage').then((module) => ({ default: module.InterventionForm })));
+const InterventionDetails = lazy(() => import('./pages/InterventionsPage').then((module) => ({ default: module.InterventionDetails })));
 
 function EntryRoute({ children }) {
   const { user, isInitializing, sessionError } = useAuth();
@@ -34,11 +41,22 @@ function App() {
       <Route path="/login" element={<EntryRoute><LoginPage /></EntryRoute>} />
       <Route element={<ProtectedRoute />}>
         <Route element={<RoleGuard role="client" />}>
-          <Route path="/client/sites" element={<div className="min-h-svh bg-[#032426]"><SitesPage /></div>} />
-          <Route path="/client/dashboard" element={<DashboardPage title="Client dashboard" />} />
+          <Route element={<RoleLayout />}>
+            <Route path="/client/dashboard" element={<DashboardPage title="Client dashboard" />} />
+            <Route path="/client/sites" element={<SitesPage />} />
+            <Route path="/client/interventions" element={<InterventionList />} />
+            <Route path="/client/interventions/new" element={<InterventionForm />} />
+            <Route path="/client/interventions/:id" element={<InterventionDetails />} />
+            <Route path="/client/statistics" element={<IntegrationPage title="Statistics" description="Reporting metrics are planned here." />} />
+          </Route>
         </Route>
         <Route element={<RoleGuard role="technician" />}>
-          <Route path="/technician/dashboard" element={<DashboardPage title="Technician dashboard" />} />
+          <Route element={<RoleLayout />}>
+            <Route path="/technician/dashboard" element={<DashboardPage title="Technician dashboard" />} />
+            <Route path="/technician/nearby" element={<IntegrationPage title="Nearby Interventions" description="Proximity search is planned here." />} />
+            <Route path="/technician/mission" element={<IntegrationPage title="My Mission" description="Assigned interventions will appear here." />} />
+            <Route path="/technician/history" element={<IntegrationPage title="History" description="Completed missions will appear here." />} />
+          </Route>
         </Route>
       </Route>
       <Route path="/403" element={<StatusPage title="Access denied" />} />

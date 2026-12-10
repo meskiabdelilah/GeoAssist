@@ -59,6 +59,11 @@ export const AuthProvider = ({children}) => {
         return () => controller.abort();
     }, [restoreAttempt]);
 
+    const updateUser = (profile, sessionToken) => {
+        if (sessionStorage.getItem(SESSION_TOKEN_KEY) !== sessionToken) return;
+        setUser((currentUser) => currentUser?.id === profile.id ? profile : currentUser);
+    };
+
     const retrySession = () => {
         setSessionError("");
         setIsInitializing(true);
@@ -66,7 +71,7 @@ export const AuthProvider = ({children}) => {
     };
 
     return (
-        <AuthContext value={{user, token, login, logout, isInitializing, sessionError, retrySession}}>
+        <AuthContext value={{user, token, login, logout, updateUser, isInitializing, sessionError, retrySession}}>
             {children}
         </AuthContext>
     );
