@@ -96,3 +96,71 @@ panne, bloquer temporairement les requêtes vers l'API dans DevTools, rafraîchi
 une session valide, puis réactiver les requêtes et cliquer sur **Try again**.
 En production, configurer l'hébergement du frontend pour servir `index.html`
 sur les routes de l'application.
+
+## Secteurs et sites — phase 1
+
+Le seeder ajoute les secteurs de développement suivants. Il conserve les
+valeurs et les dates des documents déjà présents, même lorsque leur libellé
+ou leur disponibilité a changé.
+
+| Code | Libellé | Actif à la création |
+|---|---|---|
+| `CASA-CENTRE` | Casablanca Centre | Oui |
+| `CASA-ANFA` | Casablanca Anfa | Oui |
+| `CASA-HAY-HASSANI` | Casablanca Hay Hassani | Non |
+
+```bash
+sudo docker compose exec backend npm run seed:sectors
+sudo docker compose exec backend npm run seed:sectors
+sudo docker compose exec backend npm test -- --runInBand
+```
+
+Avec une configuration locale dans `server/.env`, exécuter
+`npm --prefix server run seed:sectors` sur l'hôte. À la seconde exécution,
+les trois lignes doivent indiquer `Skipped`. Le code est normalisé en
+majuscules après suppression des espaces aux extrémités. MongoDB impose
+son unicité avec un index.
+
+### GET /api/sectors
+
+Envoyer le JWT d'un compte `client` dans l'en-tête
+`Authorization: Bearer <token>`. Le statut `200` retourne les secteurs
+actifs, triés par libellé puis par code.
+
+```json
+{
+  "sectors": [
+    {
+      "id": "507f1f77bcf86cd799439011",
+      "code": "CASA-ANFA",
+      "label": "Casablanca Anfa"
+    }
+  ]
+}
+```
+
+Quand aucun secteur ne correspond, la réponse est `{"sectors":[]}`. Un
+JWT absent ou invalide donne `401`, un compte `technician` reçoit `403`
+et une erreur de lecture des secteurs donne `500`. Pour vérifier les
+statuts localement, appeler la route sans en-tête, puis se connecter avec
+les deux comptes de test et répéter l'appel avec chaque JWT. Après le
+seeding d'une base neuve, vérifier que `CASA-HAY-HASSANI` est absent de
+la liste.
+
+### Règles métier à appliquer dans le futur Site service
+
+- Le site appartient à un compte `client`. Vérifier son rôle et son identité
+  avant de lui permettre de gérer ses propres sites.
+- À la création, vérifier que le secteur existe et qu'il est actif. Une
+  future déclaration d'intervention doit aussi proposer uniquement les
+  secteurs actifs. La création du site peut être indépendante d'une intervention.
+- Après la première déclaration d'intervention, figer le secteur et la
+  localisation. Le nom et l'adresse restent modifiables.
+- Garder accessibles les sites et données historiques associés à un secteur
+  devenu inactif. La suppression de site est hors périmètre.
+
+Le schéma `Site` vérifie les champs requis et réutilise `PointSchema`.
+Les coordonnées suivent l'ordre `[longitude, latitude]`, dans les bornes
+`[-180, 180]` et `[-90, 90]`. Les références `ObjectId` expriment les
+relations vers `User` et `Sector`. Le futur service devra vérifier
+l'existence des documents, le propriétaire et l'état du secteur.
