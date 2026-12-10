@@ -2,6 +2,7 @@ import express from "express";
 import  cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
 import sectorRoutes from "./routes/sectorRoutes.js";
+import siteRoutes from "./routes/siteRoutes.js";
 
 const app = express();
 
@@ -18,6 +19,7 @@ app.get("/api/health", (req, res)=> {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/sectors", sectorRoutes);
+app.use("/api/sites", siteRoutes);
 
 
 
