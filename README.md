@@ -147,20 +147,114 @@ les deux comptes de test et répéter l'appel avec chaque JWT. Après le
 seeding d'une base neuve, vérifier que `CASA-HAY-HASSANI` est absent de
 la liste.
 
-### Règles métier à appliquer dans le futur Site service
+## Sites, signalements et disponibilité
 
-- Le site appartient à un compte `client`. Vérifier son rôle et son identité
-  avant de lui permettre de gérer ses propres sites.
-- À la création, vérifier que le secteur existe et qu'il est actif. Une
-  future déclaration d'intervention doit aussi proposer uniquement les
-  secteurs actifs. La création du site peut être indépendante d'une intervention.
-- Après la première déclaration d'intervention, figer le secteur et la
-  localisation. Le nom et l'adresse restent modifiables.
-- Garder accessibles les sites et données historiques associés à un secteur
-  devenu inactif. La suppression de site est hors périmètre.
+### Données locales
 
-Le schéma `Site` vérifie les champs requis et réutilise `PointSchema`.
-Les coordonnées suivent l'ordre `[longitude, latitude]`, dans les bornes
-`[-180, 180]` et `[-90, 90]`. Les références `ObjectId` expriment les
-relations vers `User` et `Sector`. Le futur service devra vérifier
-l'existence des documents, le propriétaire et l'état du secteur.
+```bash
+docker compose exec backend npm run seed:users
+docker compose exec backend npm run seed:sectors
+docker compose exec backend npm run seed:sites
+docker compose exec backend npm run seed:interventions
+```
+
+Pour une exécution sur l'hôte, remplacer `docker compose exec backend npm run`
+par `npm --prefix server run` et configurer `server/.env`. Les seeders Sites et
+Signalements insèrent respectivement six sites et dix signalements, puis
+ignorent leurs identifiants fixes aux exécutions suivantes. Ils ne modifient
+pas les fiches existantes. Ils réutilisent les comptes et secteurs déjà
+seedés. Les signalements de démonstration passent par le service de création
+et démarrent tous en `pending`, avec un événement initial cohérent.
+
+### Contrats HTTP
+
+Les routes utilisent le JWT Bearer. Les erreurs indiquent un `message`
+dans le corps JSON. Les listes et détails de sites préservent le libellé et
+l'état actif ou inactif du secteur.
+
+| Méthode et chemin | Rôle | Corps ou paramètres | Succès |
+|---|---|---|---|
+| `GET /api/sites` | client | — | `200 { sites }` |
+| `GET /api/sites/:id` | client | — | `200 { site }` |
+| `POST /api/sites` | client | `name`, `address`, `sector`, `location` | `201 { site }` |
+| `PATCH /api/sites/:id` | client | Sous-ensemble des mêmes champs | `200 { site }` |
+| `GET /api/interventions` | client | Filtres facultatifs `status`, `site`, `sector` | `200 { interventions }` |
+| `GET /api/interventions/:id` | client | — | `200 { intervention }` |
+| `POST /api/interventions` | client | `title`, `description`, `site` | `201 { intervention }` |
+| `PATCH /api/technicians/me/availability` | technician | `{ "isAvailable": true }` (booléen strict) | `200 { user }` |
+
+Un JWT manquant ou invalide donne `401`. Un rôle incorrect donne `403`. Une
+ressource inexistante ou détenue par un autre client donne `404`. Une saisie
+invalide ou un secteur indisponible donne `400`. Une modification des
+coordonnées ou du secteur verrouillés, ou un conflit d'écriture sur un site,
+donne `409`. Les échecs inattendus donnent `500`.
+
+Une localisation a la forme `{"type":"Point","coordinates":[-7.6,33.6]}`.
+Le serveur prend le propriétaire dans `req.user`. Le signalement copie le
+secteur et la localisation après vérification du site et de l'activité du
+secteur. Le serveur crée la date, l'état initial et l'historique initial
+avec l'identité du client. Le passage à indisponible modifie uniquement le
+profil du technicien. Les réponses de connexion et de `/api/auth/me`
+incluent sa disponibilité pour synchroniser l'interface.
+
+| Valeur stockée | Terme métier | Libellé UI |
+|---|---|---|
+| `pending` | À prendre en charge | Awaiting assignment |
+| `assigned` | Affectée | Assigned |
+| `in_progress` | En cours | In progress |
+| `completed` | Terminée | Completed |
+
+### Protection du site et limites
+
+Une création de signalement réserve le document Site par une écriture
+atomique dans `pendingReport`. Le PATCH de secteur ou de coordonnées exige
+l'absence de cette réservation et de signalement antérieur, et vérifie que
+les valeurs lues correspondent toujours aux valeurs stockées. Une fois
+l'insertion confirmée, le service marque `hasReports` et retire la réservation.
+Le nom et l'adresse restent éditables. Aucun replica set n'est nécessaire
+pour ces conditions sur un seul document.
+
+Site et Intervention restent deux documents distincts. Si le processus est
+interrompu après la réservation, ou si la base ne confirme pas le résultat
+de l'insertion, le site peut rester réservé. Les modifications géographiques
+et les nouveaux rapports sont alors bloqués. Pour résoudre l'incident,
+arrêter le processus concerné, examiner l'Intervention référencée par
+`pendingReport` et l'historique du site, puis réconcilier `hasReports` et
+retirer la réservation sur ce site. Éviter un déverrouillage automatique
+tant qu'une insertion pourrait être en cours. L'état du secteur est vérifié
+avant insertion, sans transaction commune avec une future administration
+des secteurs.
+
+### Interfaces et points d'intégration
+
+- **Carte de sélection** · `SiteForm` dans `client/src/pages/SitesPage.jsx`.
+  Renseigner les mêmes champs contrôlés `longitude` et `latitude` que la
+  saisie manuelle, et respecter le verrouillage pour un site déjà signalé.
+- **Position et recherche de proximité** · `AvailabilityPanel` dans
+  `client/src/pages/DashboardPage.jsx`, puis la route `/technician/nearby`
+  dans `client/src/App.jsx`. Le modèle Intervention contient la localisation
+  GeoJSON et peut recevoir l'index géospatial lors de cette phase.
+- **Affectation, cycle de vie et notes** · `server/src/models/Intervention.js`.
+  Le schéma fournit `technician`, `status`, `closedAt`, `notes` et
+  `history`. Les emplacements UI sont `/technician/mission` et
+  `/technician/history`. Le détail client affiche déjà l'historique en lecture seule.
+- **Statistiques** · `/client/statistics` dans `client/src/App.jsx`.
+
+Le layout utilise le logo local du nouveau login lorsqu'il est présent et
+affiche le nom GeoAssist depuis un clone sans cet asset.
+
+### Vérifications locales
+
+```bash
+npm --prefix server test -- --runInBand
+npm --prefix client run lint
+npm --prefix client run build
+```
+
+Avec les comptes de développement, créer un site, modifier ses coordonnées,
+signaler un problème sur ce site et rouvrir le formulaire du site. Les
+coordonnées et le secteur doivent être verrouillés, tandis que le nom
+reste éditable. Vérifier les filtres et le détail du signalement, se
+déconnecter, puis changer la disponibilité avec le compte technician.
+Après rafraîchissement, vérifier que le profil et la disponibilité sont
+restaurés.
