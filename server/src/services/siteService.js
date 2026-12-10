@@ -1,3 +1,4 @@
+import Intervention from "../models/Intervention.js";
 import Site from "../models/Site.js";
 import Sector from "../models/Sector.js";
 import { httpError, requireObjectId } from "../utils/httpError.js";
@@ -63,12 +64,38 @@ export async function createSite(client, input, seedId) {
 }
 
 export async function updateSite(client, id, input) {
+    requireObjectId(id, "site ID");
     validateSiteInput(input, false);
-    const site = await getSite(client, id);
-    if (input.sector && String(site.sector?._id) !== input.sector.toLowerCase()) {
-        await requireActiveSector(input.sector);
+    const filter = { _id: id, client };
+    const site = await Site.findOne(filter);
+    if (!site) throw httpError(404, "Site not found.");
+
+    const changes = { ...input };
+    const changesSector = input.sector && String(site.sector) !== input.sector.toLowerCase();
+    const changesLocation = input.location && input.location.coordinates.some(
+        (coordinate, index) => coordinate !== site.location.coordinates[index],
+    );
+    if (!changesSector) delete changes.sector;
+    if (!changesLocation) delete changes.location;
+
+    if (changesSector || changesLocation) {
+        if (site.hasReports || await Intervention.exists({ site: site._id })) {
+            throw httpError(409, "Sector and coordinates are locked after the first intervention.");
+        }
+        if (changesSector) await requireActiveSector(changes.sector);
+
+        // A reporting request claims the same Site document before reading its coordinates.
+        filter.hasReports = { $ne: true };
+        filter.pendingReport = { $exists: false };
+        filter.sector = site.sector;
+        filter["location.coordinates"] = site.location.coordinates;
     }
-    site.set(input);
-    await site.save();
-    return site.populate("sector", sectorFields);
+    if (!Object.keys(changes).length) return site.populate("sector", sectorFields);
+
+    const updated = await Site.findOneAndUpdate(filter, { $set: changes }, {
+        returnDocument: "after",
+        runValidators: true,
+    }).populate("sector", sectorFields);
+    if (!updated) throw httpError(409, "The site changed or a report is being prepared. Reload and try again.");
+    return updated;
 }

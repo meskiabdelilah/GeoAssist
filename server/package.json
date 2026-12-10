@@ -10,7 +10,8 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "seed:users": "node src/seeders/userSeeder.js",
     "seed:sectors": "node src/seeders/sectorSeeder.js",
-    "seed:sites": "node src/seeders/siteSeeder.js"
+    "seed:sites": "node src/seeders/siteSeeder.js",
+    "seed:interventions": "node src/seeders/interventionSeeder.js"
   },
   "keywords": [],
   "author": "",

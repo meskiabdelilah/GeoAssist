@@ -24,6 +24,14 @@ const siteSchema = new Schema(
             ref: "Sector",
             required: true,
         },
+        hasReports: {
+            type: Boolean,
+            default: false,
+        },
+        pendingReport: {
+            type: Schema.Types.ObjectId,
+            select: false,
+        },
         location: {
             type: PointSchema,
             required: true,
