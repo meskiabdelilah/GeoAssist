@@ -4,6 +4,7 @@ import authRoutes from "./routes/authRoutes.js";
 import sectorRoutes from "./routes/sectorRoutes.js";
 import siteRoutes from "./routes/siteRoutes.js";
 import interventionRoutes from "./routes/interventionRoutes.js";
+import technicianRoutes from "./routes/technicianRoutes.js";
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/sectors", sectorRoutes);
 app.use("/api/sites", siteRoutes);
 app.use("/api/interventions", interventionRoutes);
+app.use("/api/technicians", technicianRoutes);
 
 
 

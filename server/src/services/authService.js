@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { userProfile } from "../utils/userProfile.js";
 
 export const login = async (email, password) => {
     const user = await User.findOne({
@@ -32,13 +33,5 @@ export const login = async (email, password) => {
         }
     );
 
-    return {
-        token,
-        user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-        },
-    };
+    return { token, user: userProfile(user) };
 };
