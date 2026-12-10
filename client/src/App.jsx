@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import SitesPage from './pages/SitesPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import RoleGuard from './routes/RoleGuard';
 import SessionStatus from './routes/SessionStatus';
@@ -33,6 +34,7 @@ function App() {
       <Route path="/login" element={<EntryRoute><LoginPage /></EntryRoute>} />
       <Route element={<ProtectedRoute />}>
         <Route element={<RoleGuard role="client" />}>
+          <Route path="/client/sites" element={<div className="min-h-svh bg-[#032426]"><SitesPage /></div>} />
           <Route path="/client/dashboard" element={<DashboardPage title="Client dashboard" />} />
         </Route>
         <Route element={<RoleGuard role="technician" />}>
